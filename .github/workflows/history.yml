@@ -19,16 +19,26 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch public archives
         run: |
-          git clone --depth=1 --filter=blob:none --sparse https://github.com/justjavac/weibo-trending-hot-search.git "$RUNNER_TEMP/weibo"
-          git -C "$RUNNER_TEMP/weibo" sparse-checkout set raw
-          git clone --depth=1 --filter=blob:none --sparse https://github.com/justjavac/zhihu-trending-top-search.git "$RUNNER_TEMP/zhihu"
-          git -C "$RUNNER_TEMP/zhihu" sparse-checkout set raw
+          fetch_archive() {
+            local repo="$1" destination="$2" attempt
+            for attempt in 1 2; do
+              if git clone --depth=1 --filter=blob:none --sparse "$repo" "$destination" &&
+                 git -C "$destination" sparse-checkout set raw archives; then
+                return 0
+              fi
+              rm -rf -- "$destination"
+            done
+            echo "::warning::Could not download $repo; its dates will be reported as missing."
+          }
+          fetch_archive https://github.com/justjavac/weibo-trending-hot-search.git "$RUNNER_TEMP/weibo"
+          fetch_archive https://github.com/justjavac/zhihu-trending-top-search.git "$RUNNER_TEMP/zhihu"
+          fetch_archive https://github.com/justjavac/zhihu-trending-hot-questions.git "$RUNNER_TEMP/zhihu-questions"
       - name: Calculate the annual series and backtest
         id: compute
         continue-on-error: true
         run: |
           python3 -B scripts/attention.py --weibo "$RUNNER_TEMP/weibo/raw" --zhihu "$RUNNER_TEMP/zhihu/raw" \
-            --fetch-quotes --out "$RUNNER_TEMP/attention-report"
+            --zhihu-fallback "$RUNNER_TEMP/zhihu-questions/raw" --fetch-quotes --out "$RUNNER_TEMP/attention-report"
       - uses: actions/upload-artifact@v4
         with:
           name: bfm-historical-attention
