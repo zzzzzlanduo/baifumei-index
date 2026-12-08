@@ -1,0 +1,143 @@
+{
+  "start": "2020-11-24",
+  "end": "2026-12-07",
+  "indexCoverageByYear": [
+    {
+      "year": 2020,
+      "scoredDays": 0
+    },
+    {
+      "year": 2021,
+      "scoredDays": 0
+    },
+    {
+      "year": 2022,
+      "scoredDays": 0
+    },
+    {
+      "year": 2023,
+      "scoredDays": 0
+    },
+    {
+      "year": 2024,
+      "scoredDays": 0
+    },
+    {
+      "year": 2025,
+      "scoredDays": 0
+    },
+    {
+      "year": 2026,
+      "scoredDays": 0
+    }
+  ],
+  "sampleCoverage": {
+    "xiaohongshu": {
+      "first": null,
+      "last": null,
+      "completeDays": 0,
+      "daysWith40Posts": 0
+    },
+    "weibo": {
+      "first": null,
+      "last": null,
+      "completeDays": 0,
+      "daysWith40Posts": 0
+    },
+    "zhihu": {
+      "first": null,
+      "last": null,
+      "completeDays": 0,
+      "daysWith40Posts": 0
+    }
+  },
+  "marketCoverage": {
+    "159227.SZ": {
+      "first": null,
+      "last": null,
+      "rows": 0
+    },
+    "159567.SZ": {
+      "first": null,
+      "last": null,
+      "rows": 0
+    },
+    "159755.SZ": {
+      "first": null,
+      "last": null,
+      "rows": 0
+    },
+    "159915.SZ": {
+      "first": null,
+      "last": null,
+      "rows": 0
+    },
+    "300308.SZ": {
+      "first": null,
+      "last": null,
+      "rows": 0
+    },
+    "3033.HK": {
+      "first": null,
+      "last": null,
+      "rows": 0
+    },
+    "510300.SS": {
+      "first": null,
+      "last": null,
+      "rows": 0
+    },
+    "510880.SS": {
+      "first": null,
+      "last": null,
+      "rows": 0
+    },
+    "512480.SS": {
+      "first": null,
+      "last": null,
+      "rows": 0
+    },
+    "562500.SS": {
+      "first": null,
+      "last": null,
+      "rows": 0
+    },
+    "BTC-USD": {
+      "first": null,
+      "last": null,
+      "rows": 0
+    },
+    "CPER": {
+      "first": null,
+      "last": null,
+      "rows": 0
+    },
+    "GLD": {
+      "first": null,
+      "last": null,
+      "rows": 0
+    },
+    "QQQ": {
+      "first": null,
+      "last": null,
+      "rows": 0
+    },
+    "SLV": {
+      "first": null,
+      "last": null,
+      "rows": 0
+    },
+    "SOXQ": {
+      "first": null,
+      "last": null,
+      "rows": 0
+    }
+  },
+  "indexBacktestEvents": 0,
+  "directionBacktestEvents": 0,
+  "notes": [
+    "工作区没有可用于正式计算的历史社媒日批次。",
+    "本次运行没有连通 Yahoo Finance。",
+    "该文件记录实际输入覆盖，不包含正式历史指数读数或回测收益。"
+  ]
+}

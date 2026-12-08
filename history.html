@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>历史题材关注度 · 白富美指数</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./history.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="./">白富美指数</a>
+      <nav class="site-nav" aria-label="页面导航">
+        <a href="./#directions">方向监测</a>
+        <a href="./history.html" aria-current="page">历史关注度</a>
+        <a href="./#method">编制方法</a>
+      </nav>
+    </div>
+  </header>
+  <main class="shell attention-page" id="main">
+    <div class="intro">
+      <div>
+        <h1>历史题材关注度</h1>
+        <p class="intro-copy">以微博和知乎的每日公开热榜衡量投资题材受到的关注。</p>
+      </div>
+    </div>
+    <p id="report-status" role="status">正在加载历史数据。</p>
+    <div id="report" hidden>
+      <div class="attention-overview">
+        <div>
+          <p>最新可比读数</p>
+          <div class="index-value"><strong id="latest-score">—</strong><span> / 100</span></div>
+          <p id="latest-date"></p>
+        </div>
+        <div>
+          <p id="period"></p>
+          <p id="coverage"></p>
+          <p class="history-link"><a href="./data/attention.csv" download>下载日度 CSV</a> · <a href="./data/attention.json" download>下载数据与逐笔回测</a></p>
+        </div>
+      </div>
+      <section class="section" aria-labelledby="trend-title">
+        <div class="section-head"><div><h2 id="trend-title">总体关注度走势</h2><p>缺少可比数据的日期留空。</p></div></div>
+        <div class="chart"><canvas id="attention-chart" role="img" aria-label="历史题材关注度日度走势图"></canvas></div>
+      </section>
+      <section class="section" aria-labelledby="topics-title">
+        <div class="section-head"><div><h2 id="topics-title">方向关注度</h2></div>
+          <div class="filters"><label for="attention-date">观测日<select id="attention-date"></select></label></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">方向</th><th scope="col">关注度</th><th scope="col">代表标的</th></tr></thead>
+            <tbody id="topic-attention"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="section" aria-labelledby="review-title">
+        <div class="section-head"><div><h2 id="review-title">20 个交易日回测</h2><p>高关注为 80 分及以上。样本和收益按标的、关注度状态统计。</p></div>
+          <div class="filters"><label for="backtest-topic">信号来源<select id="backtest-topic"></select></label></div>
+        </div>
+        <p id="backtest-status" hidden></p>
+        <div class="table-wrap">
+          <table id="backtest-table">
+            <thead><tr><th scope="col">标的</th><th scope="col">状态</th><th scope="col">样本数</th><th scope="col">收益中位数</th><th scope="col">最低收盘收益中位数</th></tr></thead>
+            <tbody id="backtest-data"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+    <section class="section" aria-labelledby="attention-method">
+      <div class="section-head"><div><h2 id="attention-method">计算口径</h2></div></div>
+      <p>对每日榜单标题去重，统计各题材在榜标题中的占比，再与同一平台此前 90 天比较。至少有 60 个有效基准日、当天两平台均有数据时发布，两平台等权。两边均未匹配题材时记 0 分。总体读数统计所有监测题材的标题，同一条标题只计一次。</p>
+      <p>这是公开热榜关注度，衡量题材的讨论曝光。回测从信号日后的首个交易日收盘起算，同一信号、标的和状态内的窗口互不重叠。</p>
+      <ul class="attention-sources">
+        <li><a href="https://github.com/justjavac/weibo-trending-hot-search">微博热搜归档</a></li>
+        <li><a href="https://github.com/justjavac/zhihu-trending-top-search">知乎热搜归档</a></li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

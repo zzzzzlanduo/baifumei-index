@@ -5,14 +5,14 @@ from bisect import bisect_right
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
-from functools import lru_cache
+from functools import lru_cache, partial
 import json
 from math import isfinite
 from pathlib import Path
 import re
 from statistics import mean, median
 import tempfile
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
@@ -32,6 +32,7 @@ HOSTS = {
 CONFIG = json.loads((ROOT / "data/config.json").read_text())
 TOPICS = CONFIG["topics"]
 TOPIC_IDS = {topic["id"] for topic in TOPICS}
+INDEX_BENCHMARKS = ("510300.SS", "QQQ", "3033.HK", "GLD", "BTC-USD")
 
 
 def read_json(path):
@@ -243,8 +244,14 @@ def recent_counts(topic, current):
     return results
 
 
-def yahoo_market(symbol):
-    endpoint = "/v8/finance/chart/" + quote(symbol, safe="") + "?range=2y&interval=1d"
+def yahoo_market(symbol, *, start=None, end=None):
+    query = {"interval": "1d"}
+    if start is None:
+        query["range"] = "2y"
+    else:
+        query["period1"] = int(datetime.combine(start, datetime.min.time(), timezone.utc).timestamp())
+        query["period2"] = int(datetime.combine(end, datetime.min.time(), timezone.utc).timestamp())
+    endpoint = "/v8/finance/chart/" + quote(symbol, safe="") + "?" + urlencode(query)
     for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
         try:
             result = fetch_json("https://" + host + endpoint, timeout=5)["chart"]["result"][0]
@@ -271,8 +278,8 @@ def yahoo_market(symbol):
     return [], None
 
 
-def yahoo_prices(symbol):
-    return yahoo_market(symbol)[0]
+def yahoo_prices(symbol, *, start=None, end=None):
+    return yahoo_market(symbol, start=start, end=end)[0]
 
 
 class Market:
@@ -310,7 +317,12 @@ class Market:
             return None
         entry = self.rows[first][1][0]
         closes = [bar[0] for _, bar in self.rows[first + 1:end + 1]]
-        return (self.days[end], 100 * (closes[-1] / entry - 1), 100 * (min(entry, *closes) / entry - 1))
+        return {
+            "entryDate": self.days[first],
+            "exitDate": self.days[end],
+            "return20": 100 * (closes[-1] / entry - 1),
+            "worst20": 100 * (min(entry, *closes) / entry - 1),
+        }
 
 
 def risk(social, market):
@@ -323,16 +335,46 @@ def risk(social, market):
     return "拥挤观察" if social["score"] >= 75 else "常规观察"
 
 
-def build(asof, batches, prices, leads):
+def review_summary(events, group_by):
+    groups = defaultdict(list)
+    for event in events:
+        groups[tuple(event[key] for key in group_by)].append(event)
+    return [
+        {
+            **dict(zip(group_by, keys)),
+            "count": len(rows),
+            "return20": round(median(row["return20"] for row in rows), 2),
+            "worst20": round(median(row["worst20"] for row in rows), 2),
+        }
+        for keys, rows in sorted(groups.items())
+    ]
+
+
+def index_state(score):
+    if score >= 80:
+        return "高度贪婪"
+    if score >= 65:
+        return "贪婪"
+    return "温和" if score >= 35 else "低追涨"
+
+
+def build(asof, batches, prices, leads, *, history_start=None):
+    if history_start is not None and history_start > asof:
+        raise ValueError("history start must be on or before the observation cutoff")
     data = observations(batches, asof)
     week = social_weeks(data)
-    markets = {topic["id"]: Market(prices.get(topic["symbol"], [])) for topic in TOPICS}
+    symbols = {topic["symbol"] for topic in TOPICS}
+    if history_start is not None:
+        symbols.update(INDEX_BENCHMARKS)
+    markets = {symbol: Market(prices.get(symbol, [])) for symbol in symbols}
     core = [topic for topic in TOPICS if topic.get("core")]
     groups = {topic["group"] for topic in core}
     earliest = min((day for days in data.values() for day in days), default=asof)
-    history, outcomes, last_event = [], defaultdict(list), {}
+    history, direction_events, index_events = [], [], []
+    last_direction_event, last_index_event = {}, {}
     direction_history = defaultdict(list)
-    start = max(asof - HISTORY_SPAN, earliest)
+    requested_start = history_start if history_start is not None else asof - HISTORY_SPAN
+    start = max(requested_start, earliest)
     for offset in range((asof - start).days + 1):
         day = start + offset * DAY
         current = week(day)
@@ -352,19 +394,32 @@ def build(asof, batches, prices, leads):
             factors = {"intensity": round(strength, 2), "breadth": round(100 * breadth, 2)}
             history.append([day.isoformat(), main_score])
 
-        for topic, social in direction.items():
+        if history_start is not None and main_score is not None:
+            for symbol in INDEX_BENCHMARKS:
+                if day.isoformat() <= last_index_event.get(symbol, ""):
+                    continue
+                result = markets[symbol].forward(day, asof)
+                if result:
+                    index_events.append({"symbol": symbol, "state": index_state(main_score),
+                                         "signalDate": day.isoformat(), "indexScore": main_score, **result})
+                    last_index_event[symbol] = result["exitDate"]
+
+        for topic in TOPICS:
+            key, symbol = topic["id"], topic["symbol"]
+            social = direction[key]
             if not social:
                 continue
-            market = markets[topic].score(day)
+            market = markets[symbol].score(day)
             status = risk(social, market)
-            direction_history[topic].append([day.isoformat(), social["score"], status])
-            if not market or day.isoformat() <= last_event.get(topic, ""):
+            direction_history[key].append([day.isoformat(), social["score"], status])
+            if not market or day.isoformat() <= last_direction_event.get(symbol, ""):
                 continue
-            result = markets[topic].forward(day, asof)
+            result = markets[symbol].forward(day, asof)
             if result:
-                exit_date, change, worst = result
-                outcomes[status].append((change, worst))
-                last_event[topic] = exit_date
+                direction_events.append({"topic": key, "symbol": symbol, "state": status,
+                                         "signalDate": day.isoformat(), "socialScore": social["score"],
+                                         "marketScore": market["score"], **result})
+                last_direction_event[symbol] = result["exitDate"]
 
     candidate_platforms = defaultdict(set)
     for platform, (_, _, _, grouped) in current.items():
@@ -385,12 +440,12 @@ def build(asof, batches, prices, leads):
     topics = []
     for topic in TOPICS:
         key = topic["id"]
-        market = markets[key].score(asof)
+        market = markets[topic["symbol"]].score(asof)
         topics.append({
             **topic, "market": market, "social": direction[key], "risk": risk(direction[key], market),
             "recent": recent_counts(key, current), "history": direction_history[key],
         })
-    return {
+    snapshot = {
         "version": CONFIG["version"], "asof": asof.isoformat(), "score": main_score,
         "factors": factors,
         "coverage": {
@@ -402,12 +457,39 @@ def build(asof, batches, prices, leads):
         "scans": [row for row in leads.get("scans", []) if row["date"] <= asof.isoformat()],
         "candidates": [{"name": topic, "platforms": sorted(platforms)}
                        for topic, platforms in sorted(candidate_platforms.items()) if len(platforms) >= 2],
-        "validation": [
-            {"state": status, "count": len(rows), "return20": round(median(row[0] for row in rows), 2),
-             "worst20": round(median(row[1] for row in rows), 2)}
-            for status, rows in sorted(outcomes.items())
-        ],
+        "validation": review_summary(direction_events, ("state",)),
     }
+    if history_start is not None:
+        for event in direction_events + index_events:
+            event["year"] = int(event["signalDate"][:4])
+        scores_by_year = Counter(int(stamp[:4]) for stamp, _ in history)
+        snapshot["research"] = {
+            "start": history_start.isoformat(),
+            "end": asof.isoformat(),
+            "indexCoverageByYear": [
+                {"year": year, "scoredDays": scores_by_year[year]}
+                for year in range(history_start.year, asof.year + 1)
+            ],
+            "sampleCoverage": {
+                platform: {
+                    "first": min(days).isoformat() if days else None,
+                    "last": max(days).isoformat() if days else None,
+                    "completeDays": len(days),
+                    "daysWith40Posts": sum(len(items) >= 40 for _, items in days.values()),
+                }
+                for platform in CONFIG["platforms"] for days in [data.get(platform, {})]
+            },
+            "marketCoverage": {
+                symbol: {"first": market.days[0] if market.days else None,
+                         "last": market.days[-1] if market.days else None, "rows": len(market.days)}
+                for symbol, market in sorted(markets.items())
+            },
+            "indexEvents": index_events,
+            "indexByYear": review_summary(index_events, ("year", "symbol", "state")),
+            "directionEvents": direction_events,
+            "directionsByYear": review_summary(direction_events, ("year", "symbol", "state")),
+        }
+    return snapshot
 
 
 def write_snapshot(path, payload):
@@ -427,12 +509,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--asof", type=date.fromisoformat, default=datetime.now(SGT).date() - DAY,
                         help="last complete Singapore calendar day")
+    parser.add_argument("--from", dest="history_start", type=date.fromisoformat,
+                        help="first day of the historical study, including per-event backtest output")
     parser.add_argument("--observations", type=Path, action="append", default=[], help="JSONL batch archive")
     parser.add_argument("--feed", action="append", default=[], help="HTTPS endpoint returning a JSON batch array")
     parser.add_argument("--quotes", type=Path, help="local historical adjusted close/volume JSON by symbol")
     parser.add_argument("--fetch-quotes", action="store_true", help="fetch Yahoo Finance chart history")
     parser.add_argument("--out", type=Path, required=True, help="offline review output file")
     args = parser.parse_args()
+    if args.history_start is not None and args.history_start > args.asof:
+        parser.error("--from must be on or before --asof")
     batches = [json.loads(line) for path in args.observations for line in path.read_text().splitlines() if line.strip()]
     for feed in args.feed:
         incoming = fetch_json(feed)
@@ -441,19 +527,27 @@ def main():
         batches.extend(incoming)
     prices = read_json(args.quotes) if args.quotes else {}
     if args.fetch_quotes:
-        symbols = sorted({topic["symbol"] for topic in TOPICS})
+        symbols = {topic["symbol"] for topic in TOPICS}
+        fetch_prices = yahoo_prices
+        if args.history_start is not None:
+            symbols.update(INDEX_BENCHMARKS)
+            fetch_prices = partial(yahoo_prices, start=args.history_start - 550 * DAY, end=args.asof + DAY)
+        ordered_symbols = sorted(symbols)
         with ThreadPoolExecutor(max_workers=5) as executor:
-            for symbol, rows in zip(symbols, executor.map(yahoo_prices, symbols)):
+            for symbol, rows in zip(ordered_symbols, executor.map(fetch_prices, ordered_symbols)):
                 if rows:
-                    prices[symbol] = rows
+                    combined = {row[0]: row for row in prices.get(symbol, [])}
+                    combined.update({row[0]: row for row in rows})
+                    prices[symbol] = list(combined.values())
                 elif symbol not in prices:
                     print("Missing Yahoo Finance history for " + symbol)
-    snapshot = build(args.asof, batches, prices, read_json(ROOT / "data/leads.json"))
+    snapshot = build(args.asof, batches, prices, read_json(ROOT / "data/leads.json"),
+                     history_start=args.history_start)
     if args.out.exists():
         previous = read_snapshot(args.out)
         if snapshot["asof"] < previous["asof"]:
             raise ValueError("an older snapshot cannot replace a newer snapshot")
-        if previous["version"] == snapshot["version"]:
+        if args.history_start is None and previous["version"] == snapshot["version"]:
             # Keep published history if the feed revises or loses older observations.
             earliest = (args.asof - HISTORY_SPAN).isoformat()
 

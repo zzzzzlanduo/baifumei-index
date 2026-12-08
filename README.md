@@ -113,6 +113,38 @@ python3 -B scripts/demo.py
 
 `--asof YYYY-MM-DD` 指定观测截止日，默认使用 UTC+8 的昨天。也可用 `--quotes` 提供本地日线文件。其格式为按证券代码索引的 `[日期, 复权收盘价, 成交量]` 数组。
 
+## 云端定时采集
+
+将 `.github/workflows/collect.yml` 和 `scripts/collect.py` 上传到 GitHub 仓库默认分支。工作流 **Collect BFM observations** 每 5 分钟从 `BFM_API_BASE` 请求热榜与指数接口，网页关闭后也会运行。可在 **Actions → Collect BFM observations → Run workflow** 手动跑首轮。成功后在 `bfm-observations` 分支的 `observations/年/月/日/` 检查采集时间、数据源状态、最新报价和指数读数。目录日期使用 UTC。
+
+归档分支用于保留历史观测。实际页面继续即时请求 API，前台每 60 秒查热榜、每 120 秒查行情和指数。定时任务的最短间隔为 5 分钟，平台高峰时可能延迟。 [GitHub Actions 定时任务说明](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+
+归档为公开数据，保存热榜结果、行情和指数汇总。帖文样本原始数据继续由正式样本源保管。如果 `upstream.social` 显示 `unconfigured`，则归档此轮的行情和热榜，正式帖文仍须接入样本源。所有接口都失败时保留失败记录，并在 Actions 中显示错误。
+
+## 多年历史复算与回测
+
+使用 `--from` 指定研究起点。将同口径的历史日批次传给 `--observations`，可重复传入多个文件。传入研究起点之前的采样日，可为历史分位提供预热期。已有行情文件时传 `--quotes`；`--fetch-quotes` 会另请求研究起点前 550 天起的行情，用同日新下载的交易数据更新合并结果。
+
+```bash
+python3 -B scripts/update.py --from 2020-11-24 --asof 2026-12-07 \
+  --observations /path/to/observations.jsonl \
+  --fetch-quotes --out /tmp/baifumei-historical-review.json
+```
+
+输出的 `history` 为正式主指数的有效日期和分数。缺少合格样本的日期留空。 `research` 给出各平台的完整采样日与有效日数量、各代表标的的行情覆盖，以及逐年可评分天数。微博、知乎的旧热搜可核对题材出现的日期。正式主指数要求小红书及另一个平台具备同口径帖文样本和历史基线。
+
+回测按信号日后首个交易日的收盘价进场，观察其后第 20 个交易日的收益与区间最低收盘收益。同一标的的观察区间互不重叠。 `research.indexEvents` 按主指数区间检验沪深 300、纳斯达克 100、恒生科技、黄金及比特币的代表标的；`research.directionEvents` 按各方向风险状态检验其代表标的。事件记录信号日、入场日、出场日及收益，年度表按年份、标的和状态汇总样本数及中位数。回测沿用当前篮子和阈值，收益以代表标的报价币种计算，未计交易成本。
+
+## 免费历史题材关注度
+
+在 GitHub 仓库默认分支上传本次改动后，进入 **Actions → Build BFM historical attention → Run workflow**。工作流读取微博和知乎的公开历史热榜，默认计算截至新加坡时间昨天的一个日历年，另向前读取 90 天作为历史基准。运行完成后，数据可在归档分支 `bfm-attention-history` 和本次任务的 **Artifacts** 下载。工作流成功后会自动重新发布 Pages，页面的「社媒雷达」下方有历史页入口。
+
+报告含总体和各方向的每日 0–100 关注度、两平台实际覆盖、CSV 与逐笔回测。至少读取到 15 条不同标题的榜单才算有效日。当天两平台均有数据且各有至少 60 个有效基准日，才会合成读数。对每个平台，先算命中某题材的标题数占该日全部去重标题数的比例，再在此前 90 天内计算分位。无命中记 0，两平台等权。总体匹配全部跟踪题材，每条标题只计一次。
+
+回测比较高关注（至少 80 分）与较低关注。按信号日后的首个交易日收盘起算，观察随后 20 个交易日收益与最低收盘收益。同一信号、标的和状态内的窗口不重叠，不同状态之间可能重叠。行情取代表标的的复权收盘。缺失行情或后续完整周期会减少回测样本。页面公开各组样本数，不把热榜关注度用于正式白富美指数的买卖表达评分。
+
+数据代码为 `scripts/attention.py`。已有两套公开日榜的原始 JSON 时，可传入各自的 `raw` 目录，用 `--from`、`--end` 固定复算区间。
+
 ## 参考资料
 
 - 热榜接口和跨平台主题发现。 [NewsNow](https://github.com/newsnext/newsnow) · [TrendRadar](https://github.com/sansan0/TrendRadar)
