@@ -1,0 +1,70 @@
+{
+  "reviewed": "2026-12-08",
+  "items": [
+    {
+      "topic": "cn-semis",
+      "date": "2026-12-07",
+      "type": "ETF 份额增加",
+      "title": "科创半导体 ETF 华夏单日份额增加 10.14 亿份",
+      "summary": "证券之星按份额变化与当日均价估算 588170 净流入 7.97 亿元，列当日行业主题 ETF 首位。",
+      "source": "证券之星",
+      "url": "https://4g.stockstar.com/detail/RB2026120800003987"
+    },
+    {
+      "topic": "aerospace",
+      "date": "2026-12-08",
+      "type": "盘中资金线索",
+      "title": "商业航天相关 ETF 盘中获资金流入",
+      "summary": "新浪财经汇总援引 Wind Level2，报道相关 ETF 截至发稿连续 4 日获资金流入。盘中统计以报道时点为准。",
+      "source": "新浪财经",
+      "url": "https://cj.sina.com.cn/articles/view/7857201856/1d45362c001908wtb1"
+    },
+    {
+      "topic": "gold",
+      "date": "2026-12-07",
+      "type": "ETF 份额分化",
+      "title": "黄金 ETF 同涨，份额变动分化",
+      "summary": "国泰 518800 份额增加 380 万份，华夏 518850 减少 1,350 万份，华安 518880 减少 2,170 万份。",
+      "source": "证券之星",
+      "url": "https://fund.stockstar.com/tx/all_10.shtml"
+    },
+    {
+      "topic": "cpo",
+      "date": "2026-12-07",
+      "type": "价格回撤",
+      "title": "光模块代表股中际旭创单日收跌 6.91%",
+      "summary": "该日是回撤观察，后续需核对公开帖子中的新增买入、抄底意向和看空观点各有多少。",
+      "source": "产业投资每日简报",
+      "url": "https://alextang.dev/zh/investment/2026-12-08"
+    },
+    {
+      "topic": "growth-cn",
+      "date": "2026-12-07",
+      "type": "ETF 资金线索",
+      "title": "创业板 ETF 易方达获估算净流入 34.84 亿元",
+      "summary": "证券之星发布的 12 月 7 日 ETF 资金流向统计。",
+      "source": "证券之星",
+      "url": "https://fund.stockstar.com/IG2026120800008086.shtml"
+    }
+  ],
+  "scans": [
+    {
+      "platform": "xiaohongshu",
+      "date": "2026-12-08",
+      "summary": "第三方热榜聚合所列前 15 个小红书标题中未见明确买入标的。站内投资搜索要求登录。",
+      "url": "https://dyso88.com/#xiaohongshu"
+    },
+    {
+      "platform": "weibo",
+      "date": "2026-12-08",
+      "summary": "第三方热榜聚合所列前 15 个微博词条中有宏观话题，未见具体标的买入表达。",
+      "url": "https://dyso88.com/"
+    },
+    {
+      "platform": "zhihu",
+      "date": "2026-12-08",
+      "summary": "第三方热榜聚合所列前 15 个知乎标题有宏观、汽车与产业议题。标题本身未提供买入样本。",
+      "url": "https://dyso88.com/"
+    }
+  ]
+}

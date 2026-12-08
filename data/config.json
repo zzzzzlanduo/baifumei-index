@@ -1,0 +1,26 @@
+{
+  "version": "1.0",
+  "platforms": {
+    "xiaohongshu": {"name": "小红书", "url": "https://www.xiaohongshu.com/search_result?keyword=%E6%8A%95%E8%B5%84"},
+    "weibo": {"name": "微博", "url": "https://s.weibo.com/weibo?q=%E6%8A%95%E8%B5%84"},
+    "zhihu": {"name": "知乎", "url": "https://www.zhihu.com/search?type=content&q=%E6%8A%95%E8%B5%84"}
+  },
+  "topics": [
+    {"id":"gold","name":"黄金","group":"商品","symbol":"GLD","label":"GLD · 黄金 ETF","core":true},
+    {"id":"silver","name":"白银","group":"商品","symbol":"SLV","label":"SLV · 白银 ETF","core":true},
+    {"id":"copper","name":"铜与工业金属","group":"商品","symbol":"CPER","label":"CPER · 铜期货 ETF"},
+    {"id":"nasdaq","name":"纳斯达克 100","group":"美股","symbol":"QQQ","label":"QQQ · 纳斯达克 100 ETF","core":true},
+    {"id":"us-semis","name":"费城半导体","group":"美股","symbol":"SOXQ","label":"SOXQ · 费城半导体 ETF","core":true},
+    {"id":"cpo","name":"光模块与 CPO","group":"A股","symbol":"300308.SZ","label":"中际旭创 · 单股代理","core":true},
+    {"id":"cn-semis","name":"A 股半导体","group":"A股","symbol":"512480.SS","label":"512480 · 半导体 ETF","core":true},
+    {"id":"aerospace","name":"商业航天","group":"A股","symbol":"159227.SZ","label":"159227 · 航空航天 ETF 代理"},
+    {"id":"robotics","name":"人形机器人","group":"A股","symbol":"562500.SS","label":"562500 · 机器人 ETF"},
+    {"id":"growth-cn","name":"创业板","group":"A股","symbol":"159915.SZ","label":"159915 · 创业板 ETF"},
+    {"id":"broad-cn","name":"A 股宽基","group":"A股","symbol":"510300.SS","label":"510300 · 沪深 300 ETF","core":true},
+    {"id":"dividends-cn","name":"红利与高股息","group":"A股","symbol":"510880.SS","label":"510880 · 上证红利 ETF"},
+    {"id":"battery","name":"锂电池","group":"A股","symbol":"159755.SZ","label":"159755 · 电池 ETF"},
+    {"id":"hk-tech","name":"港股科技","group":"港股","symbol":"3033.HK","label":"3033 · 恒生科技 ETF","core":true},
+    {"id":"hk-biotech","name":"港股创新药","group":"港股","symbol":"159567.SZ","label":"159567 · 港股创新药 ETF"},
+    {"id":"btc","name":"比特币","group":"加密资产","symbol":"BTC-USD","label":"BTC/USD · 比特币现货","core":true}
+  ]
+}
