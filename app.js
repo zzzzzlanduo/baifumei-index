@@ -13,14 +13,13 @@ const clock = new Intl.DateTimeFormat("zh-CN", {
   hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
 });
 const timeLabel = (value) => clock.format(new Date(value));
-let liveIndex, liveRadar, demo, indexRequest, radarRequest;
+let liveIndex, liveRadar, indexRequest, radarRequest;
 let indexError = "", radarError = "";
 let data;
 let view = "live";
 let range = 30;
 let timeline = false;
 let hoveredDay = null;
-let selectionId = 0;
 
 function node(tag, value = "", className = "") {
   const element = document.createElement(tag);
@@ -85,23 +84,18 @@ function showTimeline(active) {
 
 function render() {
   const {score, asof, coverage, topics} = data;
-  const isDemo = view === "demo";
   const alertCount = topics.filter((topic) => topic.risk === "高危预警").length;
   const stale = dateValue(singaporeDate()) - dateValue(asof) > 2 * day;
   const status = score == null ? "样本积累中"
     : score >= 80 ? "高度贪婪" : score >= 65 ? "贪婪" : score >= 35 ? "温和" : "低追涨";
-  $("#asof").textContent = isDemo ? `模拟日期 · ${asof}`
-    : `采样截止 ${asof} · API ${timeLabel(data.fetchedAt)}（UTC+8）`;
+  $("#asof").textContent = `采样截止 ${asof} · API ${timeLabel(data.fetchedAt)}（UTC+8）`;
   const notice = $("#notice");
   const feed = data.upstream?.social;
   const notices = [];
-  if (isDemo) notices.push("演示数据 · 分数、样本和历史曲线均来自模拟观测。");
-  else {
-    if (stale) notices.push("采样截止日距今超过两天。");
-    if (feed === "unconfigured") notices.push("正式社媒样本源待接入。");
-    if (feed === "error") notices.push("正式社媒样本源抓取或校验失败。");
-    if (!data.upstream.marketCount) notices.push("日线行情源暂不可用。");
-  }
+  if (stale) notices.push("采样截止日距今超过两天。");
+  if (feed === "unconfigured") notices.push("正式社媒样本源待接入。");
+  if (feed === "error") notices.push("正式社媒样本源抓取或校验失败。");
+  if (!data.upstream.marketCount) notices.push("日线行情源暂不可用。");
   notice.hidden = !notices.length;
   notice.textContent = notices.join(" ");
 
@@ -143,7 +137,7 @@ function detail(topic) {
   const market = topic.market;
   if (social) {
     content.append(node("p", `关注占比分位 ${number(social.attention)} · 净买入分位 ${number(social.netBuy)} · 买入自述分位 ${number(social.execution)} · 买入表达占买卖表达 ${number(social.buyShare)}%`));
-    if (view === "live" && social.evidence.length) {
+    if (social.evidence.length) {
       const evidence = node("ul");
       const labels = {buy: "买入意向", bought: "买入自述", sell: "卖出意向", sold: "卖出自述"};
       for (const row of social.evidence) {
@@ -179,11 +173,7 @@ function detail(topic) {
   }
   content.append(node("h3", "代表标的与量价"));
   const instrument = node("p");
-  if (view === "live") {
-    instrument.append(sourceLink(topic.label, "https://finance.yahoo.com/quote/" + encodeURIComponent(topic.symbol) + "/history/"));
-  } else {
-    instrument.textContent = topic.label;
-  }
+  instrument.append(sourceLink(topic.label, "https://finance.yahoo.com/quote/" + encodeURIComponent(topic.symbol) + "/history/"));
   instrument.append(market ? ` · ${market.date} 收盘 · 20 日 ${percent(market.return20)} · 距 50 日均线 ${percent(market.ma50)} · 量比 ${market.volumeRatio.toFixed(2)} 倍`
     : " · 暂无足够的复权收盘与成交量历史。");
   content.append(instrument);
@@ -242,9 +232,6 @@ function renderDirections() {
 }
 
 function renderRadar() {
-  const panel = $("#radar");
-  panel.hidden = view === "demo";
-  if (panel.hidden) return;
   const radar = liveRadar;
   const groups = new Map();
   for (const row of radar?.items ?? []) {
@@ -286,8 +273,7 @@ function quoteLabel(quote) {
 function renderLeads() {
   const available = data.topics.filter((topic) => topic.quote)
     .sort((a, b) => (b.market?.score ?? -1) - (a.market?.score ?? -1));
-  $("#leads-note").textContent = view === "demo" ? "切换至实际观测查看最新报价。"
-    : available.length ? "代表标的最新可用报价，按量价热度排序。时刻为行情源报告时间。"
+  $("#leads-note").textContent = available.length ? "代表标的最新可用报价，按量价热度排序。时刻为行情源报告时间。"
       : "本轮未取得可显示的代表标的报价。";
   $("#lead-list").replaceChildren(...available.slice(0, 6).map((topic) => {
     const article = node("article", "", "lead");
@@ -309,7 +295,7 @@ function renderSources() {
     item.append(node("p", stats.latest
       ? `最近 ${stats.latest} · ${stats.days}/7 个有效日 · ${stats.authors} 位作者 · ${stats.baseline}/12 个基准周`
       : "尚无可用的完整采样批次。"));
-    if (view === "live") item.append(sourceLink("打开平台", platform.url));
+    item.append(sourceLink("打开平台", platform.url));
     return item;
   }));
 }
@@ -494,54 +480,33 @@ async function refreshLive() {
   }
 }
 
-function loadDemo() {
-  const cached = window.BFM_SNAPSHOTS?.demo;
-  if (cached) return Promise.resolve(cached);
-  return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = "./data/demo.js";
-    script.onload = () => {
-      script.remove();
-      const value = window.BFM_SNAPSHOTS?.demo;
-      if (value) resolve(value);
-      else reject(new Error("Missing demonstration"));
-    };
-    script.onerror = () => {
-      script.remove();
-      reject(new Error("Could not load demonstration"));
-    };
-    document.head.append(script);
-  });
-}
-
-async function changeView(next) {
-  const selection = ++selectionId;
-  if (next === "demo") {
-    try {
-      demo ??= await loadDemo();
-    } catch (error) {
-      if (selection === selectionId) {
-        $("#notice").hidden = false;
-        $("#notice").textContent = "演示数据加载失败。";
-      }
-      return;
-    }
+function showDataset() {
+  const historical = location.hash === "#history";
+  view = historical ? "history" : "live";
+  selected($("#live-button"), !historical);
+  selected($("#historical-button"), historical);
+  $("#live-summary").hidden = historical;
+  $("#live-details").hidden = historical;
+  $("#history").hidden = !historical;
+  if (historical) {
+    window.BFMHistory.show();
+    return;
   }
-  if (selection !== selectionId) return;
-  view = next;
-  data = next === "demo" ? demo : liveIndex;
-  opened.clear();
-  hoveredDay = null;
-  selected($("#live-button"), next === "live");
-  selected($("#demo-button"), next === "demo");
-  $("#refresh-live").hidden = next === "demo";
+  data = liveIndex;
   if (data) render();
   else renderUnavailable();
-  if (next === "live") await refreshLive();
+  refreshLive();
 }
 
-$("#live-button").addEventListener("click", () => changeView("live"));
-$("#demo-button").addEventListener("click", () => changeView("demo"));
+$("#live-button").addEventListener("click", () => {
+  if (location.hash === "#history") window.history.pushState(null, "", location.pathname + location.search);
+  showDataset();
+});
+$("#historical-button").addEventListener("click", () => {
+  if (location.hash !== "#history") window.history.pushState(null, "", "#history");
+  showDataset();
+});
+window.addEventListener("hashchange", showDataset);
 $("#refresh-live").addEventListener("click", refreshLive);
 $("#overview-button").addEventListener("click", () => showTimeline(false));
 $("#timeline-button").addEventListener("click", () => showTimeline(true));
@@ -579,4 +544,4 @@ new ResizeObserver(() => {
   const {start, end, rows} = chartPoints();
   drawChart(start, end, rows);
 }).observe(canvas);
-changeView("live");
+showDataset();

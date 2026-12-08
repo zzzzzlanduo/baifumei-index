@@ -29,7 +29,6 @@ def build(destination, base, *, attention_dir=None):
         copy2(ROOT / name, destination / name)
     copytree(ROOT / "assets", destination / "assets")
     (destination / "data").mkdir()
-    copy2(ROOT / "data/demo.js", destination / "data/demo.js")
     if attention_dir is not None:
         for name in ("attention.json", "attention.csv"):
             copy2(attention_dir / name, destination / "data" / name)

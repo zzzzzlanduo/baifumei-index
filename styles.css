@@ -187,10 +187,12 @@ th:last-child { width: 4.25rem; }
 .history-link a, .attention-sources a { color: var(--blue-dark); font-weight: 700; }
 .history-link a:hover, .attention-sources a:hover { text-decoration: underline; }
 .attention-page { padding-block: clamp(2.1rem, 5vw, 4rem); }
+.historical-view { padding-bottom: clamp(2.1rem, 5vw, 4rem); }
+.index-section:has(#live-summary[hidden]) { padding-bottom: 0.4rem; }
 .attention-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 1.4rem; align-items: end; padding-block: 1.3rem; border-block: 1px solid var(--line); }
 .attention-overview p, #report-status, #backtest-status { color: var(--muted); font-size: 0.88rem; }
-.attention-page .section { padding-block: clamp(1.7rem, 4vw, 3rem); }
-.attention-page section > p + p { margin-top: 0.65rem; }
+.historical-view .section { padding-block: clamp(1.7rem, 4vw, 3rem); }
+.historical-view section > p + p { margin-top: 0.65rem; }
 .attention-page td { font-variant-numeric: tabular-nums; }
 .attention-sources { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; padding: 0; list-style: none; }
 @media (max-width: 580px) { .attention-overview { grid-template-columns: 1fr; } }

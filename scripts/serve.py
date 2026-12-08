@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 from radar import live_radar
 from update import DAY, ROOT, SGT, TOPICS, build, fetch_json, yahoo_market
 
-PUBLIC_FILES = {"/", "/index.html", "/app.js", "/styles.css", "/README.md", "/data/demo.js"}
+PUBLIC_FILES = {"/", "/index.html", "/app.js", "/styles.css", "/README.md", "/history.html", "/history.js", "/data/attention.json", "/data/attention.csv"}
 SYMBOLS = sorted({topic["symbol"] for topic in TOPICS})
 
 

@@ -46,26 +46,56 @@ def days_between(start, end):
     return (start + offset * DAY for offset in range((end - start).days + 1))
 
 
-def daily_titles(path):
+TITLE_FIELDS = ("title", "query", "word", "keyword", "text", "display_query", "displayQuery")
+ARCHIVE_LINK = re.compile(r"^\s*(?:\d+\.|[-*])\s+\[([^\]]+)\]\(([^)]+)\)", re.MULTILINE)
+
+
+def archive_items(content):
+    if isinstance(content, dict):
+        content = next((content[key] for key in ("items", "data", "list", "words", "questions")
+                        if key in content), None)
+        if isinstance(content, dict):
+            return archive_items(content)
+    return content if isinstance(content, list) else []
+
+
+def item_title(item):
+    if isinstance(item, str):
+        return item
+    if isinstance(item, dict):
+        title = next((item[key] for key in TITLE_FIELDS if isinstance(item.get(key), str) and item[key]), "")
+        if title:
+            return title
+        return item_title(item.get("target"))
+    return ""
+
+
+def normalize_titles(titles):
+    distinct = set()
+    for title in titles:
+        if title:
+            normalized = unicodedata.normalize("NFKC", unescape(title)).casefold()
+            normalized = re.sub(r"[\W_]+", "", normalized)
+            if normalized:
+                distinct.add(normalized)
+    return distinct
+
+
+def daily_titles(path, minimum=MIN_TITLES):
     if not path.is_file():
         return None
     content = read_json(path)
-    if isinstance(content, dict):
-        content = next((content[key] for key in ("items", "data", "list") if key in content), None)
-    if not isinstance(content, list):
-        return None
+    distinct = normalize_titles(item_title(item) for item in archive_items(content))
+    return distinct if len(distinct) >= minimum else None
 
-    distinct = set()
-    for item in content:
-        if isinstance(item, dict):
-            item = next((item[key] for key in ("title", "query", "word", "keyword", "text")
-                         if isinstance(item.get(key), str)), "")
-        if isinstance(item, str):
-            title = unicodedata.normalize("NFKC", unescape(item)).casefold()
-            title = re.sub(r"[\W_]+", "", title)
-            if title:
-                distinct.add(title)
-    return distinct if len(distinct) >= MIN_TITLES else None
+
+def markdown_titles(path, platform, minimum):
+    if not path.is_file():
+        return None
+    links = ARCHIVE_LINK.findall(path.read_text(encoding="utf-8"))
+    domains = ("weibo.com", "weibo.cn", "/weibo?") if platform == "weibo" else ("zhihu.com",)
+    titles = normalize_titles(title for title, target in links if any(domain in target for domain in domains))
+    return titles if len(titles) >= minimum else None
 
 
 def measure(titles):
@@ -78,16 +108,32 @@ def measure(titles):
     return {key: counts[key] / len(titles) for key in ("overall", *TOPIC_PATTERNS)}
 
 
-def collect_archive(directory, timeline):
-    archive = {}
+def collect_archive(directory, timeline, platform="weibo"):
+    archive, counts = {}, Counter()
+    # Zhihu's search list can be shorter than Weibo's full trending board.
+    minimum = 5 if platform == "zhihu" else MIN_TITLES
     for day in timeline:
+        raw = directory / f"{day}.json"
+        markdown = directory.parent / "archives" / f"{day}.md"
+        if raw.is_file():
+            counts["jsonFiles"] += 1
+        if markdown.is_file():
+            counts["markdownFiles"] += 1
         try:
-            titles = daily_titles(directory / f"{day}.json")
+            titles = daily_titles(raw, minimum)
         except (OSError, ValueError):
             titles = None
-        if titles is not None:
+        if titles is None:
+            try:
+                titles = markdown_titles(markdown, platform, minimum)
+            except (OSError, ValueError):
+                titles = None
+            if titles:
+                counts["markdownUsed"] += 1
+        if titles:
             archive[day] = (len(titles), measure(titles))
-    return archive
+    counts["usableDays"] = len(archive)
+    return archive, dict(counts)
 
 
 def daily_series(start, end, archives):
@@ -133,7 +179,7 @@ def evaluate(days, prices, end):
     return events
 
 
-def write_report(destination, start, end, archives, prices):
+def write_report(destination, start, end, archives, prices, *, diagnostics=None):
     dates = list(daily_series(start, end, archives))
     covered = sum(row["score"] is not None for row in dates)
     events = evaluate(dates, prices, end)
@@ -147,6 +193,7 @@ def write_report(destination, start, end, archives, prices):
         "marketSymbols": sorted(symbol for symbol, rows in prices.items() if rows),
         "backtest": review_summary(events, ("topic", "symbol", "state")),
         "events": events,
+        "archiveDiagnostics": diagnostics or {},
     }
     destination.mkdir(parents=True, exist_ok=True)
     write_snapshot(destination / "attention.json", report)
@@ -165,6 +212,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--weibo", type=Path, required=True, help="directory containing raw daily JSON")
     parser.add_argument("--zhihu", type=Path, required=True, help="directory containing raw daily JSON")
+    parser.add_argument("--zhihu-fallback", type=Path, help="optional separate daily Zhihu question board")
     parser.add_argument("--from", dest="start", type=date.fromisoformat)
     parser.add_argument("--end", type=date.fromisoformat, default=datetime.now(SGT).date() - DAY)
     parser.add_argument("--out", type=Path, required=True)
@@ -175,8 +223,20 @@ def main():
     if start > end:
         parser.error("--from must be on or before --end")
     timeline = list(days_between(start - BASELINE_DAYS * DAY, end))
-    archives = {name: collect_archive(directory, timeline)
-                for name, directory in (("weibo", args.weibo), ("zhihu", args.zhihu))}
+    weibo, weibo_counts = collect_archive(args.weibo, timeline, "weibo")
+    zhihu, zhihu_counts = collect_archive(args.zhihu, timeline, "zhihu")
+    archives = {"weibo": weibo, "zhihu": zhihu}
+    diagnostics = {"weibo": weibo_counts, "zhihuSearch": zhihu_counts, "zhihuSelected": "search"}
+    if args.zhihu_fallback:
+        alternative, details = collect_archive(args.zhihu_fallback, timeline, "zhihu")
+        diagnostics["zhihuQuestions"] = details
+        primary_days = sum(row["score"] is not None for row in daily_series(start, end, archives))
+        alternate_days = sum(row["score"] is not None
+                             for row in daily_series(start, end, {"weibo": weibo, "zhihu": alternative}))
+        if alternate_days > primary_days:
+            archives["zhihu"] = alternative
+            diagnostics["zhihuSelected"] = "questions"
+    print("Archive coverage:", json.dumps(diagnostics, ensure_ascii=False))
     prices = read_json(args.quotes) if args.quotes else {}
     if args.fetch_quotes and all(archives.values()):
         symbols = sorted({t["symbol"] for t in TOPICS} | set(INDEX_BENCHMARKS))
@@ -187,7 +247,7 @@ def main():
                     merged = {row[0]: row for row in prices.get(symbol, [])}
                     merged.update({row[0]: row for row in rows})
                     prices[symbol] = list(merged.values())
-    report = write_report(args.out, start, end, archives, prices)
+    report = write_report(args.out, start, end, archives, prices, diagnostics=diagnostics)
     if not report["scoredDays"]:
         parser.exit(1, "No dates met the two-platform coverage and baseline requirements.\n")
 

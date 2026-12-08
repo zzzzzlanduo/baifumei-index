@@ -8,6 +8,7 @@
   <title>白富美指数 · 散户追涨观察</title>
   <link rel="stylesheet" href="./styles.css">
   <meta name="bfm-api-base" content="">
+  <script src="./history.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -31,153 +32,211 @@
             <p class="intro-copy">中文社媒散户追涨与量价热度</p>
           </div>
           <div class="segmented" role="group" aria-label="数据视图">
-            <button type="button" id="live-button" aria-pressed="true">实际观测</button>
-            <button type="button" id="demo-button" aria-pressed="false">演示</button>
+            <button type="button" id="live-button" aria-controls="live-summary live-details" aria-pressed="true">实际观测</button>
+            <button type="button" id="historical-button" aria-controls="history" aria-pressed="false">历史关注度</button>
           </div>
         </div>
-        <div class="index-toolbar">
-          <div class="index-nav" role="group" aria-label="指数视图">
-            <button type="button" id="overview-button" aria-controls="overview-panel" aria-pressed="true">概览</button>
-            <button type="button" id="timeline-button" aria-controls="timeline-panel" aria-pressed="false">时间线</button>
+        <div id="live-summary">
+          <div class="index-toolbar">
+            <div class="index-nav" role="group" aria-label="指数视图">
+              <button type="button" id="overview-button" aria-controls="overview-panel" aria-pressed="true">概览</button>
+              <button type="button" id="timeline-button" aria-controls="timeline-panel" aria-pressed="false">时间线</button>
+            </div>
+            <div class="view-status">
+              <span id="asof" role="status">正在连接采集服务</span>
+              <button id="refresh-live" class="refresh-button" type="button">刷新</button>
+            </div>
           </div>
-          <div class="view-status">
-            <span id="asof" role="status">正在连接采集服务</span>
-            <button id="refresh-live" class="refresh-button" type="button">刷新</button>
+          <p class="notice" id="notice" role="status" hidden></p>
+          <div id="overview-panel" class="overview-grid">
+            <section class="index-reading" aria-labelledby="index-title">
+              <h2 id="index-title">总体贪婪程度</h2>
+              <div class="gauge" id="gauge">
+                <div class="gauge-arc" aria-hidden="true"></div>
+                <div class="gauge-readout">
+                  <div class="index-value"><strong id="score">—</strong><span> / 100</span></div>
+                  <span class="index-state" id="index-state">读取中</span>
+                </div>
+              </div>
+              <div class="scale-labels" aria-hidden="true"><span>0</span><span>100</span></div>
+              <p class="panel-note" id="score-note">等待数据加载。</p>
+            </section>
+            <section class="comparison" aria-labelledby="comparison-title">
+              <h2 id="comparison-title">历次读数</h2>
+              <dl id="comparisons" class="comparison-list">
+                <div><dt>上一读数 <small id="date-prev"></small></dt><dd id="score-prev">—</dd></div>
+                <div><dt>一周前 <small id="date-week"></small></dt><dd id="score-week">—</dd></div>
+                <div><dt>一个月前 <small id="date-month"></small></dt><dd id="score-month">—</dd></div>
+                <div><dt>一年前 <small id="date-year"></small></dt><dd id="score-year">—</dd></div>
+              </dl>
+            </section>
           </div>
-        </div>
-        <p class="notice" id="notice" role="status" hidden></p>
-        <div id="overview-panel" class="overview-grid">
-          <section class="index-reading" aria-labelledby="index-title">
-            <h2 id="index-title">总体贪婪程度</h2>
-            <div class="gauge" id="gauge">
-              <div class="gauge-arc" aria-hidden="true"></div>
-              <div class="gauge-readout">
-                <div class="index-value"><strong id="score">—</strong><span> / 100</span></div>
-                <span class="index-state" id="index-state">读取中</span>
+          <section id="timeline-panel" class="timeline-panel" aria-labelledby="history-title" hidden>
+            <div class="panel-head"><h2 id="history-title">指数走势</h2>
+              <div id="ranges" class="segmented" role="group" aria-label="趋势区间">
+                <button type="button" data-range="30" aria-pressed="true">30 天</button><button type="button" data-range="90" aria-pressed="false">90 天</button><button type="button" data-range="year" aria-pressed="false">1 年</button>
               </div>
             </div>
-            <div class="scale-labels" aria-hidden="true"><span>0</span><span>100</span></div>
-            <p class="panel-note" id="score-note">等待数据加载。</p>
-          </section>
-          <section class="comparison" aria-labelledby="comparison-title">
-            <h2 id="comparison-title">历次读数</h2>
-            <dl id="comparisons" class="comparison-list">
-              <div><dt>上一读数 <small id="date-prev"></small></dt><dd id="score-prev">—</dd></div>
-              <div><dt>一周前 <small id="date-week"></small></dt><dd id="score-week">—</dd></div>
-              <div><dt>一个月前 <small id="date-month"></small></dt><dd id="score-month">—</dd></div>
-              <div><dt>一年前 <small id="date-year"></small></dt><dd id="score-year">—</dd></div>
-            </dl>
+            <div class="chart">
+              <canvas id="chart" role="img" aria-label="主指数时间序列" hidden></canvas>
+              <div id="chart-empty" class="chart-empty"><p>等待可比读数</p></div>
+            </div>
+            <details id="history-details" hidden><summary>查看历史数据</summary><div id="history-values" class="history-values"></div></details>
           </section>
         </div>
-        <section id="timeline-panel" class="timeline-panel" aria-labelledby="history-title" hidden>
-          <div class="panel-head"><h2 id="history-title">指数走势</h2>
-            <div id="ranges" class="segmented" role="group" aria-label="趋势区间">
-              <button type="button" data-range="30" aria-pressed="true">30 天</button><button type="button" data-range="90" aria-pressed="false">90 天</button><button type="button" data-range="year" aria-pressed="false">1 年</button>
+      </div>
+    </section>
+    <section class="shell historical-view" id="history" aria-labelledby="historical-title" hidden>
+      <div class="section-head"><div><h2 id="historical-title">微博与知乎历史关注度</h2><p>公开日榜的题材讨论热度，包含年度走势、方向排行和回测。</p></div></div>
+      <p id="report-status" role="status">正在加载历史数据。</p>
+      <div id="report" hidden>
+        <div class="attention-overview">
+          <div>
+            <p>最新可比读数</p>
+            <div class="index-value"><strong id="latest-score">—</strong><span> / 100</span></div>
+            <p id="latest-date"></p>
+          </div>
+          <div>
+            <p id="period"></p>
+            <p id="coverage"></p>
+            <p class="history-link"><a href="./data/attention.csv" download>下载日度 CSV</a> · <a href="./data/attention.json" download>下载数据与逐笔回测</a></p>
+          </div>
+        </div>
+        <section class="section" aria-labelledby="trend-title">
+          <div class="section-head"><div><h2 id="trend-title">总体关注度走势</h2><p>缺少可比数据的日期留空。</p></div></div>
+          <div class="chart"><canvas id="attention-chart" role="img" aria-label="历史题材关注度日度走势图"></canvas></div>
+        </section>
+        <section class="section" aria-labelledby="topics-title">
+          <div class="section-head"><div><h2 id="topics-title">方向关注度</h2></div>
+            <div class="filters"><label for="attention-date">观测日<select id="attention-date"></select></label></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">方向</th><th scope="col">关注度</th><th scope="col">代表标的</th></tr></thead>
+              <tbody id="topic-attention"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="section" aria-labelledby="review-title">
+          <div class="section-head"><div><h2 id="review-title">20 个交易日回测</h2><p>高关注为 80 分及以上。样本和收益按标的、关注度状态统计。</p></div>
+            <div class="filters"><label for="backtest-topic">信号来源<select id="backtest-topic"></select></label></div>
+          </div>
+          <p id="backtest-status" hidden></p>
+          <div class="table-wrap">
+            <table id="backtest-table">
+              <thead><tr><th scope="col">标的</th><th scope="col">状态</th><th scope="col">样本数</th><th scope="col">收益中位数</th><th scope="col">最低收盘收益中位数</th></tr></thead>
+              <tbody id="backtest-data"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+      <section class="section" aria-labelledby="attention-method">
+        <div class="section-head"><div><h2 id="attention-method">计算口径</h2></div></div>
+        <p>对每日榜单标题去重，统计各题材在榜标题中的占比，再与同一平台此前 90 天比较。至少有 60 个有效基准日、当天两平台均有数据时发布，两平台等权。两边均未匹配题材时记 0 分。总体读数统计所有监测题材的标题，同一条标题只计一次。</p>
+        <p>这是公开热榜关注度，衡量题材的讨论曝光。回测从信号日后的首个交易日收盘起算，同一信号、标的和状态内的窗口互不重叠。</p>
+        <ul class="attention-sources">
+          <li><a href="https://github.com/justjavac/weibo-trending-hot-search">微博热搜归档</a></li>
+          <li><a href="https://github.com/justjavac/zhihu-trending-top-search">知乎热搜归档</a></li>
+        </ul>
+      </section>
+    </section>
+    <div id="live-details">
+      <section id="directions" class="section" aria-labelledby="directions-title">
+        <div class="shell">
+          <div class="section-head">
+            <div><h2 id="directions-title">方向监测</h2><p id="direction-summary">查看各方向的买入表达、代表标的与原帖。</p></div>
+            <div class="filters">
+              <label for="market-filter">市场<select id="market-filter"><option value="">全部市场</option></select></label>
+              <label for="search">查找<input id="search" type="search" placeholder="主题或代码"></label>
             </div>
           </div>
-          <div class="chart">
-            <canvas id="chart" role="img" aria-label="主指数时间序列" hidden></canvas>
-            <div id="chart-empty" class="chart-empty"><p>等待可比读数</p></div>
-          </div>
-          <details id="history-details" hidden><summary>查看历史数据</summary><div id="history-values" class="history-values"></div></details>
-        </section>
-      </div>
-    </section>
-    <section id="directions" class="section" aria-labelledby="directions-title">
-      <div class="shell">
-        <div class="section-head">
-          <div><h2 id="directions-title">方向监测</h2><p id="direction-summary">查看各方向的买入表达、代表标的与原帖。</p></div>
-          <div class="filters">
-            <label for="market-filter">市场<select id="market-filter"><option value="">全部市场</option></select></label>
-            <label for="search">查找<input id="search" type="search" placeholder="主题或代码"></label>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">方向</th><th scope="col">追涨分</th><th scope="col">量价热度</th><th scope="col">风险状态</th><th scope="col"><span class="sr-only">明细</span></th></tr></thead>
+              <tbody id="directions-body"></tbody>
+            </table>
+            <p id="empty-directions" class="empty" hidden>没有符合条件的方向。</p>
           </div>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th scope="col">方向</th><th scope="col">追涨分</th><th scope="col">量价热度</th><th scope="col">风险状态</th><th scope="col"><span class="sr-only">明细</span></th></tr></thead>
-            <tbody id="directions-body"></tbody>
-          </table>
-          <p id="empty-directions" class="empty" hidden>没有符合条件的方向。</p>
+      </section>
+      <section id="components" class="section section-muted" aria-labelledby="components-title">
+        <div class="shell">
+          <div class="section-head"><div><h2 id="components-title">指数分项</h2></div></div>
+          <div class="component-grid">
+            <article class="component">
+              <div class="component-head"><h3>追涨强度</h3><span>权重 70%</span></div>
+              <p class="component-value"><strong id="intensity-score">—</strong><span> / 100</span></p>
+              <p>买入表达与买入自述，相对各平台历史分布的位置。</p>
+            </article>
+            <article class="component">
+              <div class="component-head"><h3>追涨广度</h3><span>权重 30%</span></div>
+              <p class="component-value"><strong id="breadth-score">—</strong><span> / 100</span></p>
+              <p>固定篮子中追涨分达到 75 的方向比例，按市场等权。</p>
+            </article>
+          </div>
         </div>
-      </div>
-    </section>
-    <section id="components" class="section section-muted" aria-labelledby="components-title">
-      <div class="shell">
-        <div class="section-head"><div><h2 id="components-title">指数分项</h2></div></div>
-        <div class="component-grid">
-          <article class="component">
-            <div class="component-head"><h3>追涨强度</h3><span>权重 70%</span></div>
-            <p class="component-value"><strong id="intensity-score">—</strong><span> / 100</span></p>
-            <p>买入表达与买入自述，相对各平台历史分布的位置。</p>
-          </article>
-          <article class="component">
-            <div class="component-head"><h3>追涨广度</h3><span>权重 30%</span></div>
-            <p class="component-value"><strong id="breadth-score">—</strong><span> / 100</span></p>
-            <p>固定篮子中追涨分达到 75 的方向比例，按市场等权。</p>
-          </article>
+      </section>
+      <section id="radar" class="section" aria-labelledby="radar-title">
+        <div class="shell">
+          <div class="section-head"><div><h2 id="radar-title">社媒雷达</h2><p id="radar-note">正在获取当前热榜。</p></div></div>
+          <div id="radar-list" class="leads-grid"></div>
+          <p id="radar-status" class="radar-status" role="status"></p>
+          <p class="history-link"><a href="#history">查看历史题材关注度与回测</a></p>
         </div>
-      </div>
-    </section>
-    <section id="radar" class="section" aria-labelledby="radar-title">
-      <div class="shell">
-        <div class="section-head"><div><h2 id="radar-title">社媒雷达</h2><p id="radar-note">正在获取当前热榜。</p></div></div>
-        <div id="radar-list" class="leads-grid"></div>
-        <p id="radar-status" class="radar-status" role="status"></p>
-        <p class="history-link"><a href="./history.html">查看历史题材关注度与回测</a></p>
-      </div>
-    </section>
-    <section id="leads" class="section section-muted" aria-labelledby="leads-title">
-      <div class="shell">
-        <div class="section-head"><div><h2 id="leads-title">市场线索</h2><p id="leads-note">代表标的最新报价与报价时刻。</p></div></div>
-        <div class="leads-grid" id="lead-list"></div>
-        <h3 class="candidate-heading">新涌现的方向</h3>
-        <p id="candidates">等待跨平台重复出现的样本。</p>
-      </div>
-    </section>
-    <section id="sources" class="section" aria-labelledby="sources-title">
-      <div class="shell">
-        <div class="section-head"><div><h2 id="sources-title">来源与覆盖</h2><p>热榜和报价自动刷新。正式指数按过去 7 天的完整采样日计算。</p></div></div>
-        <div id="sources-list" class="source-grid"></div>
-      </div>
-    </section>
-    <section id="method" class="section section-muted" aria-labelledby="method-title">
-      <div class="shell">
-        <div class="section-head"><div><h2 id="method-title">编制方法</h2><p>评估公开发帖行为。总体读数反映固定篮子中的追涨广度与强度。</p></div></div>
-        <div class="method-grid">
-          <article><h3>方向追涨分</h3><p>按平台分别统计投资讨论占比、净买入表达和买入成交自述，按 40%、45%、15% 加权。每项与之前最多 12 个独立周比较。方向至少有两个平台可评分，平台等权。</p></article>
-          <article><h3>高危预警</h3><p>方向追涨分至少 80，净买入分位至少 75，买入表达占买卖表达至少 60%，至少两个平台各有 3 位作者表达买入，近 20 个交易日上涨且量价热度至少 75。量价热度来自 20 日涨幅、距 50 日均线、5 日与 20 日平均成交量之比的历史分位。</p></article>
-          <article><h3>主指数</h3><p>全部投资帖的净买入与买入自述强度占 70%，固定篮子内达到 75 分的方向占比占 30%。篮子按市场等权。小红书与至少一个其他平台达到采样门槛后发布。</p></article>
-          <article><h3>样本门槛</h3><p>每个平台每周至少 5 个完整采样日，每个有效日至少 40 条合格发帖。方向每平台至少 8 位独立发帖者，历史至少 8 个有效周。买入成交采用公开自述，样本不按人口属性划分。</p></article>
+      </section>
+      <section id="leads" class="section section-muted" aria-labelledby="leads-title">
+        <div class="shell">
+          <div class="section-head"><div><h2 id="leads-title">市场线索</h2><p id="leads-note">代表标的最新报价与报价时刻。</p></div></div>
+          <div class="leads-grid" id="lead-list"></div>
+          <h3 class="candidate-heading">新涌现的方向</h3>
+          <p id="candidates">等待跨平台重复出现的样本。</p>
         </div>
-        <details id="validation" class="validation">
-          <summary>查看历史复盘</summary>
-          <p>从信号日之后首个可用交易日收盘起算，观察未来 20 个交易日。同一代理标的的复盘窗口互不重叠。</p>
-          <p id="validation-empty">等待可复盘的信号与后续价格。</p>
-          <table hidden><thead><tr><th>状态</th><th>样本数</th><th>20 日中位数</th><th>最差读数中位数</th></tr></thead><tbody></tbody></table>
-        </details>
-        <section class="method-references" aria-labelledby="reference-title">
-          <h3 id="reference-title">参考资料</h3>
-          <svg class="reference-symbols" width="0" height="0" aria-hidden="true" focusable="false">
-            <symbol id="reference-document" viewBox="0 0 16 16">
-              <path d="M4 2h5l3 3v9H4z M9 2v3h3 M6 8h4 M6 11h4"></path>
-            </symbol>
-            <symbol id="reference-external" viewBox="0 0 16 16">
-              <path d="M7 3H3v10h10V9 M9 3h4v4 M13 3l-6 6"></path>
-            </symbol>
-          </svg>
-          <ul class="method-links" role="list">
-            <li><a href="./README.md"><span>计算与复盘说明</span><small>本站</small><svg aria-hidden="true" focusable="false"><use href="#reference-document"></use></svg></a></li>
-            <li><a href="https://github.com/JakeLaoyu/fear-greed-index"><span>恐贪历史快照</span><small>GitHub</small><svg aria-hidden="true" focusable="false"><use href="#reference-external"></use></svg></a></li>
-            <li><a href="https://github.com/newsnext/newsnow"><span>NewsNow 热榜数据</span><small>GitHub</small><svg aria-hidden="true" focusable="false"><use href="#reference-external"></use></svg></a></li>
-            <li><a href="https://github.com/sansan0/TrendRadar"><span>TrendRadar 跨平台发现</span><small>GitHub</small><svg aria-hidden="true" focusable="false"><use href="#reference-external"></use></svg></a></li>
-            <li><a href="https://github.com/justjavac/weibo-trending-hot-search"><span>微博热搜归档</span><small>GitHub</small><svg aria-hidden="true" focusable="false"><use href="#reference-external"></use></svg></a></li>
-            <li><a href="https://github.com/justjavac/zhihu-trending-top-search"><span>知乎热搜归档</span><small>GitHub</small><svg aria-hidden="true" focusable="false"><use href="#reference-external"></use></svg></a></li>
-            <li><a href="https://alternative.me/crypto/fear-and-greed-index/"><span>恐贪因子</span><small>Alternative.me</small><svg aria-hidden="true" focusable="false"><use href="#reference-external"></use></svg></a></li>
-            <li><a href="https://roughsoul.space/retail-sentiment/"><span>散户情绪</span><small>RoughSoul</small><svg aria-hidden="true" focusable="false"><use href="#reference-external"></use></svg></a></li>
-          </ul>
-        </section>
-      </div>
-    </section>
+      </section>
+      <section id="sources" class="section" aria-labelledby="sources-title">
+        <div class="shell">
+          <div class="section-head"><div><h2 id="sources-title">来源与覆盖</h2><p>热榜和报价自动刷新。正式指数按过去 7 天的完整采样日计算。</p></div></div>
+          <div id="sources-list" class="source-grid"></div>
+        </div>
+      </section>
+      <section id="method" class="section section-muted" aria-labelledby="method-title">
+        <div class="shell">
+          <div class="section-head"><div><h2 id="method-title">编制方法</h2><p>评估公开发帖行为。总体读数反映固定篮子中的追涨广度与强度。</p></div></div>
+          <div class="method-grid">
+            <article><h3>方向追涨分</h3><p>按平台分别统计投资讨论占比、净买入表达和买入成交自述，按 40%、45%、15% 加权。每项与之前最多 12 个独立周比较。方向至少有两个平台可评分，平台等权。</p></article>
+            <article><h3>高危预警</h3><p>方向追涨分至少 80，净买入分位至少 75，买入表达占买卖表达至少 60%，至少两个平台各有 3 位作者表达买入，近 20 个交易日上涨且量价热度至少 75。量价热度来自 20 日涨幅、距 50 日均线、5 日与 20 日平均成交量之比的历史分位。</p></article>
+            <article><h3>主指数</h3><p>全部投资帖的净买入与买入自述强度占 70%，固定篮子内达到 75 分的方向占比占 30%。篮子按市场等权。小红书与至少一个其他平台达到采样门槛后发布。</p></article>
+            <article><h3>样本门槛</h3><p>每个平台每周至少 5 个完整采样日，每个有效日至少 40 条合格发帖。方向每平台至少 8 位独立发帖者，历史至少 8 个有效周。买入成交采用公开自述，样本不按人口属性划分。</p></article>
+          </div>
+          <details id="validation" class="validation">
+            <summary>查看历史复盘</summary>
+            <p>从信号日之后首个可用交易日收盘起算，观察未来 20 个交易日。同一代理标的的复盘窗口互不重叠。</p>
+            <p id="validation-empty">等待可复盘的信号与后续价格。</p>
+            <table hidden><thead><tr><th>状态</th><th>样本数</th><th>20 日中位数</th><th>最差读数中位数</th></tr></thead><tbody></tbody></table>
+          </details>
+          <section class="method-references" aria-labelledby="reference-title">
+            <h3 id="reference-title">参考资料</h3>
+            <svg class="reference-symbols" width="0" height="0" aria-hidden="true" focusable="false">
+              <symbol id="reference-document" viewBox="0 0 16 16">
+                <path d="M4 2h5l3 3v9H4z M9 2v3h3 M6 8h4 M6 11h4"></path>
+              </symbol>
+              <symbol id="reference-external" viewBox="0 0 16 16">
+                <path d="M7 3H3v10h10V9 M9 3h4v4 M13 3l-6 6"></path>
+              </symbol>
+            </svg>
+            <ul class="method-links" role="list">
+              <li><a href="./README.md"><span>计算与复盘说明</span><small>本站</small><svg aria-hidden="true" focusable="false"><use href="#reference-document"></use></svg></a></li>
+              <li><a href="https://github.com/JakeLaoyu/fear-greed-index"><span>恐贪历史快照</span><small>GitHub</small><svg aria-hidden="true" focusable="false"><use href="#reference-external"></use></svg></a></li>
+              <li><a href="https://github.com/newsnext/newsnow"><span>NewsNow 热榜数据</span><small>GitHub</small><svg aria-hidden="true" focusable="false"><use href="#reference-external"></use></svg></a></li>
+              <li><a href="https://github.com/sansan0/TrendRadar"><span>TrendRadar 跨平台发现</span><small>GitHub</small><svg aria-hidden="true" focusable="false"><use href="#reference-external"></use></svg></a></li>
+              <li><a href="https://github.com/justjavac/weibo-trending-hot-search"><span>微博热搜归档</span><small>GitHub</small><svg aria-hidden="true" focusable="false"><use href="#reference-external"></use></svg></a></li>
+              <li><a href="https://github.com/justjavac/zhihu-trending-top-search"><span>知乎热搜归档</span><small>GitHub</small><svg aria-hidden="true" focusable="false"><use href="#reference-external"></use></svg></a></li>
+              <li><a href="https://alternative.me/crypto/fear-and-greed-index/"><span>恐贪因子</span><small>Alternative.me</small><svg aria-hidden="true" focusable="false"><use href="#reference-external"></use></svg></a></li>
+              <li><a href="https://roughsoul.space/retail-sentiment/"><span>散户情绪</span><small>RoughSoul</small><svg aria-hidden="true" focusable="false"><use href="#reference-external"></use></svg></a></li>
+            </ul>
+          </section>
+        </div>
+      </section>
+    </div>
   </main>
   <footer class="footer"><div class="shell"><span>白富美指数</span><span>公开样本的逆向风险观察 · 口径 v1.0</span></div></footer>
 </body>
