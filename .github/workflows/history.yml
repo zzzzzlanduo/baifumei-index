@@ -1,0 +1,57 @@
+name: Build BFM historical attention
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bfm-history
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch public archives
+        run: |
+          git clone --depth=1 --filter=blob:none --sparse https://github.com/justjavac/weibo-trending-hot-search.git "$RUNNER_TEMP/weibo"
+          git -C "$RUNNER_TEMP/weibo" sparse-checkout set raw
+          git clone --depth=1 --filter=blob:none --sparse https://github.com/justjavac/zhihu-trending-top-search.git "$RUNNER_TEMP/zhihu"
+          git -C "$RUNNER_TEMP/zhihu" sparse-checkout set raw
+      - name: Calculate the annual series and backtest
+        id: compute
+        continue-on-error: true
+        run: |
+          python3 -B scripts/attention.py --weibo "$RUNNER_TEMP/weibo/raw" --zhihu "$RUNNER_TEMP/zhihu/raw" \
+            --fetch-quotes --out "$RUNNER_TEMP/attention-report"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bfm-historical-attention
+          path: ${{ runner.temp }}/attention-report/
+      - name: Keep the coverage report and report an unscorable run
+        if: steps.compute.outcome != 'success'
+        run: exit 1
+      - name: Store results for GitHub Pages
+        shell: bash
+        run: |
+          branch=bfm-attention-history
+          destination="$RUNNER_TEMP/attention-branch"
+          if git ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then
+            git fetch --no-tags origin "refs/heads/${branch}:refs/remotes/origin/$branch"
+            git worktree add --detach "$destination" "refs/remotes/origin/$branch"
+          else
+            result=$?
+            if [[ "$result" != 2 ]]; then exit "$result"; fi
+            git worktree add --detach "$destination" HEAD
+            git -C "$destination" switch --orphan "$branch"
+          fi
+          cp "$RUNNER_TEMP/attention-report/attention.json" "$RUNNER_TEMP/attention-report/attention.csv" "$destination/"
+          git -C "$destination" add -- attention.json attention.csv
+          if git -C "$destination" diff --cached --quiet; then exit 0; fi
+          git -C "$destination" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Update historical topic attention'
+          git -C "$destination" push origin "HEAD:refs/heads/$branch"

@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: [Build BFM historical attention]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -16,7 +20,9 @@ concurrency:
 
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -27,7 +33,22 @@ jobs:
       - name: Build standalone static page
         env:
           BFM_API_BASE: ${{ vars.BFM_API_BASE }}
-        run: python3 -B scripts/build_pages.py --out _site
+        shell: bash
+        run: |
+          args=(--out _site)
+          branch=bfm-attention-history
+          if git ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then
+            git fetch --no-tags --depth=1 origin "refs/heads/$branch"
+            result_dir="$RUNNER_TEMP/attention-data"
+            mkdir -p "$result_dir"
+            git show FETCH_HEAD:attention.json > "$result_dir/attention.json"
+            git show FETCH_HEAD:attention.csv > "$result_dir/attention.csv"
+            args+=(--attention-dir "$result_dir")
+          else
+            result=$?
+            if [[ "$result" != 2 ]]; then exit "$result"; fi
+          fi
+          python3 -B scripts/build_pages.py "${args[@]}"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
